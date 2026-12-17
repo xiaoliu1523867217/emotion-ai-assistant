@@ -1,0 +1,49 @@
+spring:
+  application:
+    name: ai-springboot
+
+  # 敏感配置（数据库密码 / AI API Key / JWT 密钥）放在项目根目录的 application-local.yml 中，
+  # 该文件已加入 .gitignore，不会提交到版本库；部署环境用环境变量注入。
+  config:
+    import: optional:file:./application-local.yml
+
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 10MB
+
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/mental_health_assistant?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  # Spring AI 配置（OpenAI 兼容接口，这里用 DeepSeek 开放平台）
+  ai:
+    openai:
+      api-key: ${DEEPSEEK_API_KEY:}
+      base-url: https://api.deepseek.com
+      chat:
+        completions-path: /v1/chat/completions
+        options:
+          model: deepseek-chat
+          tool-calling:
+            enabled: true
+
+
+# 服务器端口配置
+server:
+  port: 1236
+
+# 文件上传目录（相对项目运行目录）
+file:
+  upload-dir: ./uploads
+# JWT 配置
+jwt:
+  secret: ${JWT_SECRET:}
+  # 过期时间：1 天
+  expiration: 86400000 # 1 天
+  refresh-expiration: 604800000 # 7 天
+  header: Authorization # 自定义请求头名称
+  token-prefix: "Bearer" # 自定义令牌前缀

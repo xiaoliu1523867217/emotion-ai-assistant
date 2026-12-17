@@ -1,0 +1,1 @@
+export const filebaseUrl = 'http://localhost:1236'
