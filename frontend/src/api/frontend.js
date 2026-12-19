@@ -39,3 +39,13 @@ export function saveDiary(data) {
 export function getMyDiaries(params) {
     return service.get('/emotion-diary/page', { params })
 }
+
+// 导出当前用户的全部个人数据
+export function exportMyData() {
+    return service.get('/user/me/export')
+}
+
+// 注销当前账号（需要密码和确认文字）
+export function deleteMyAccount(data) {
+    return service.delete('/user/me', { data })
+}

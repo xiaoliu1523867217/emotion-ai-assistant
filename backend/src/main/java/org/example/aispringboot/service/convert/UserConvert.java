@@ -1,10 +1,12 @@
 package org.example.aispringboot.service.convert;
 
+import cn.hutool.core.util.StrUtil;
 import org.example.aispringboot.DTO.command.UserRegisterCommandDTO;
 import org.example.aispringboot.DTO.response.UserLoginResponseDTO;
 import org.example.aispringboot.entity.User;
 import org.example.aispringboot.enumClass.UserStatus;
 import org.example.aispringboot.enumClass.UserType;
+import org.example.aispringboot.service.UserPrivacyService;
 
 import java.time.LocalDateTime;
 
@@ -33,6 +35,8 @@ public class UserConvert {
                 .displayName(user.getDisplayName())
                 .createdAt(user.getCreatedAt())
                 .updatedAt(user.getUpdatedAt())
+                .privacyConsentVersion(user.getPrivacyConsentVersion())
+                .privacyConsentAt(user.getPrivacyConsentAt())
                 .build();
     }
 
@@ -51,19 +55,25 @@ public class UserConvert {
     }
 
     public static User registerCommandEntity(UserRegisterCommandDTO commandDTO, String encodedPassword) {
+        // phone 在库里有唯一索引：不填手机号时前端传的是空字符串。
+        // MySQL 的唯一索引允许多个 NULL，却只允许一个空字符串，所以可选字段必须归一化成 NULL。
+        String normalizedPhone = StrUtil.trimToNull(commandDTO.getPhone());
+        LocalDateTime now = LocalDateTime.now();
         return User.builder()
                 .username(commandDTO.getUsername())
                 .email(commandDTO.getEmail())
                 .birthday(commandDTO.getBirthday())
-                .nickname(commandDTO.getNickname())
-                .phone(commandDTO.getPhone())
+                .nickname(StrUtil.trimToNull(commandDTO.getNickname()))
+                .phone(normalizedPhone)
                 .password(encodedPassword)
                 .gender(commandDTO.getGender())
                 // 注册一律为普通用户，忽略任何外部传入的用户类型，防止提权注册管理员
                 .userType(UserType.USER.getCode())
                 .status(UserStatus.NORMAL.getCode())
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
+                .createdAt(now)
+                .updatedAt(now)
+                .privacyConsentVersion(UserPrivacyService.PRIVACY_POLICY_VERSION)
+                .privacyConsentAt(now)
                 .build();
     }
 

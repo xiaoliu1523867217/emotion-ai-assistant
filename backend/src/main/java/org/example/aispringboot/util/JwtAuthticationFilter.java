@@ -14,6 +14,7 @@ import org.example.aispringboot.config.JwtConfig;
 import org.example.aispringboot.config.SecurityConfig;
 import org.example.aispringboot.enumClass.UserStatus;
 import org.example.aispringboot.exception.BusinessException;
+import org.example.aispringboot.service.TokenBlacklistService;
 import org.example.aispringboot.service.UserService;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -31,6 +32,8 @@ import java.util.List;
 public class JwtAuthticationFilter extends OncePerRequestFilter {
     @Resource
     private UserService userService;
+    @Resource
+    private TokenBlacklistService tokenBlacklistService;
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         // 预检请求直接放行
@@ -51,7 +54,7 @@ public class JwtAuthticationFilter extends OncePerRequestFilter {
         // 1.提取 JWT token  （token值）
         String token = JwtTokenUtil.extractTokenFromRequest(request);
         // 已退出登录的 token 不再放行
-        if (StringUtils.hasText(token) && JwtTokenUtil.isBlacklisted(token)) {
+        if (StringUtils.hasText(token) && tokenBlacklistService.isBlacklisted(token)) {
             cleanSecurityContext();
             ResponseUtil.writeError(response, ResultCode.TOKEN_LOGGED);
             return;
@@ -119,4 +122,3 @@ public class JwtAuthticationFilter extends OncePerRequestFilter {
         SecurityContextHolder.clearContext();
     }
 }
-

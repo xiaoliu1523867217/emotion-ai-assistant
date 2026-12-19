@@ -10,7 +10,6 @@ import org.example.aispringboot.exception.BusinessException;
 import org.example.aispringboot.service.ConsultationMessageService;
 import org.example.aispringboot.service.ConsultationSessionService;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
@@ -24,6 +23,7 @@ import reactor.core.scheduler.Schedulers;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -35,9 +35,6 @@ public class PsychologicalSupportService {
 
     @Resource(name = "open-ai")
     private ChatClient chatClient;
-
-    @Resource
-    private ChatMemory chatMemory;
 
     @Resource
     private ConsultationSessionService consultationSessionService;
@@ -110,10 +107,9 @@ public class PsychologicalSupportService {
                 consultationMessageService.saveUserMessage(dbSessionId, userMessage, null);
             }
 
-            // 每次请求都从数据库重建对话记忆：解决服务重启/刷新页面后历史会话上下文丢失、多实例不共享的问题。
-            // 历史消息不包含当前这条用户消息（初始消息场景排除已入库的当前消息），当前消息由 MessageChatMemoryAdvisor 自动追加。
-            String conversationId = "conversation_" + sessionId;
-            chatMemory.clear(conversationId);
+            // 每次请求都从数据库重建对话上下文。这里使用请求内独立的 Prompt 消息列表，
+            // 不共享单例 ChatMemory：服务重启不丢上下文，同一会话并发请求也不会互相清空记忆。
+            // 历史消息不包含当前这条用户消息（初始消息场景排除已入库的当前消息）。
             int historyEnd = isInitialMessage ? history.size() - 1 : history.size();
             List<Message> historyMessages = new ArrayList<>();
             for (int i = 0; i < historyEnd; i++) {
@@ -127,29 +123,34 @@ public class PsychologicalSupportService {
                     historyMessages.add(new AssistantMessage(item.getContent()));
                 }
             }
-            if (!historyMessages.isEmpty()) {
-                chatMemory.add(conversationId, historyMessages);
-            }
-
-            // 构建系统提示词
-            Prompt prompt = new Prompt(List.of(
-                    new SystemMessage(PromptManage.PSYCHOLOGICAL_SUPPORT_SYSTEM_PROMPT)
-            ));
+            // 系统提示词 + 最近历史 + 当前用户消息，构成这一次请求独有的上下文
+            List<Message> promptMessages = new ArrayList<>();
+            promptMessages.add(new SystemMessage(PromptManage.PSYCHOLOGICAL_SUPPORT_SYSTEM_PROMPT));
+            promptMessages.addAll(historyMessages);
+            promptMessages.add(new UserMessage(userMessage));
+            Prompt prompt = new Prompt(promptMessages);
 
             // 用于存储AI完成的响应
-            StringBuilder fullResponse = new StringBuilder();
+            StringBuffer fullResponse = new StringBuffer();
+            AtomicBoolean responseSaved = new AtomicBoolean(false);
             AtomicReference<Disposable> subscriptionRef = new AtomicReference<>();
+            // 正常完成、模型报错、用户中断都只落库一次：已经生成的部分回复不丢失
+            Runnable persistResponse = () -> {
+                String content = fullResponse.toString();
+                if (!content.isEmpty() && responseSaved.compareAndSet(false, true)) {
+                    consultationMessageService.saveAIMessage(dbSessionId, content, "deepseek-chat");
+                }
+            };
             sink.onCancel(() -> {
                 Disposable subscription = subscriptionRef.get();
                 if (subscription != null) {
                     subscription.dispose();
                 }
+                persistResponse.run();
             });
 
             // 使用chatClient发送消息到Open AI；publishOn 让流式回调与写库都在弹性线程池执行，避免阻塞 Reactor 线程
             subscriptionRef.set(chatClient.prompt(prompt)
-                    .user(userMessage)
-                    .advisors(advisorSpec -> advisorSpec.param(ChatMemory.CONVERSATION_ID, conversationId))
                     .stream()
                     .content()
                     .publishOn(Schedulers.boundedElastic())
@@ -161,16 +162,13 @@ public class PsychologicalSupportService {
                             error -> {
                                 log.error("AI 流式对话失败，sessionId={}", dbSessionId, error);
                                 // 已生成的部分回复仍然保存，避免用户已看到的内容丢失
-                                if (!fullResponse.isEmpty()) {
-                                    consultationMessageService.saveAIMessage(dbSessionId, fullResponse.toString(), "deepseek-chat");
-                                }
+                                persistResponse.run();
                                 sink.error(new BusinessException(ResultCode.SYSTEM_ERROR.getCode(),
                                         "AI服务暂时不可用，请稍后重试", null));
                             },
                             () -> {
-                                String completeRes = fullResponse.toString();
-                                // 将AI返回的内容保存到数据库
-                                consultationMessageService.saveAIMessage(dbSessionId, completeRes, "deepseek-chat");
+                                // 将AI返回的内容保存到数据库（只保存一次）
+                                persistResponse.run();
                                 sink.complete();
                             }
                     ));

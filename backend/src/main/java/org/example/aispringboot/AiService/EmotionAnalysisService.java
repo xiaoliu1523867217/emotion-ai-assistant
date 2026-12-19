@@ -19,7 +19,8 @@ import java.util.ArrayList;
 public class EmotionAnalysisService {
 
     private static final String SYSTEM_PROMPT = """
-            你是一名专业的心理健康分析助手。请根据用户的情绪日记内容进行温和、客观的情绪分析。
+            你是一名心理健康分析助手。请根据用户的情绪日记内容进行温和、客观的情绪分析。
+            你不是医生，不做疾病诊断、不下医学结论、不提供用药或停药建议，你的分析不能替代专业评估。
             只输出一个 JSON 对象，不要输出 markdown 代码块或任何多余文字。
             JSON 字段要求如下：
             {
@@ -31,7 +32,9 @@ public class EmotionAnalysisService {
               "riskDescription": "风险描述，30字以内",
               "suggestions": ["改善建议1", "改善建议2", "改善建议3"]
             }
-            如果日记中出现自伤、自杀等高风险表述，riskLevel 必须为 "3"。
+            如果日记中出现自伤、自杀、伤害他人等高风险表述，riskLevel 必须为 "3"，
+            riskDescription 要直接建议立即联系身边可信任的人、专业心理援助或紧急服务，不得淡化风险或鼓励保密。
+            不要提供自伤、自杀或伤害他人的方法或细节，也不要美化这些行为。
             """;
 
     private final ChatClient chatClient;

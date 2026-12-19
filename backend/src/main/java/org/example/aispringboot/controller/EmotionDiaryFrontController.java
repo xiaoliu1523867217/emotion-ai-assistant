@@ -2,6 +2,7 @@ package org.example.aispringboot.controller;
 
 import com.auth0.jwt.interfaces.DecodedJWT;
 import jakarta.annotation.Resource;
+import jakarta.validation.Valid;
 import org.example.aispringboot.DTO.command.EmotionDiaryCommandDTO;
 import org.example.aispringboot.common.Result;
 import org.example.aispringboot.service.EmotionDiaryService;
@@ -32,7 +33,7 @@ public class EmotionDiaryFrontController {
      * 提交今日情绪日记
      */
     @PostMapping
-    public Result<Map<String, Object>> save(@RequestBody EmotionDiaryCommandDTO dto) {
+    public Result<Map<String, Object>> save(@Valid @RequestBody EmotionDiaryCommandDTO dto) {
         return Result.ok(emotionDiaryService.saveTodayDiary(currentUserId(), dto));
     }
 

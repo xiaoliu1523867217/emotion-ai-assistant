@@ -17,52 +17,12 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.util.Date;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Component
 public class JwtTokenUtil implements ApplicationContextAware {
     private static final String ISSUER = "mental_health_assistant";
 
-    // 退出登录后的 token 黑名单：token -> 过期时间毫秒
-    private static final Map<String, Long> TOKEN_BLACKLIST = new ConcurrentHashMap<>();
-
     private static ApplicationContext applicationContext;
-
-    /**
-     * 将 token 加入黑名单（退出登录时调用）
-     */
-    public static void blacklistToken(String token) {
-        if (!StringUtils.hasText(token)) {
-            return;
-        }
-        try {
-            DecodedJWT jwt = verifyToken(token);
-            Date expiresAt = jwt.getExpiresAt();
-            long expireMillis = expiresAt != null ? expiresAt.getTime() : System.currentTimeMillis() + 86400000L;
-            TOKEN_BLACKLIST.put(token, expireMillis);
-        } catch (Exception ignored) {
-            // 无法解析的 token 无需加入黑名单
-        }
-    }
-
-    /**
-     * 判断 token 是否已在黑名单中（过期条目会被自动清理）
-     */
-    public static boolean isBlacklisted(String token) {
-        if (!StringUtils.hasText(token)) {
-            return false;
-        }
-        Long expireMillis = TOKEN_BLACKLIST.get(token);
-        if (expireMillis == null) {
-            return false;
-        }
-        if (expireMillis < System.currentTimeMillis()) {
-            TOKEN_BLACKLIST.remove(token);
-            return false;
-        }
-        return true;
-    }
 
     @Override
     public void setApplicationContext(ApplicationContext applicationContext) {

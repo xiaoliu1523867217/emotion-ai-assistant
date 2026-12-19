@@ -13,6 +13,7 @@ import org.example.aispringboot.DTO.command.ConsultationStreamDTO;
 import org.example.aispringboot.common.Result;
 import org.example.aispringboot.common.ResultCode;
 import org.example.aispringboot.exception.BusinessException;
+import org.example.aispringboot.service.AdminAuditService;
 import org.example.aispringboot.service.ConsultationSessionService;
 import org.example.aispringboot.util.JwtTokenUtil;
 import org.springframework.http.MediaType;
@@ -34,6 +35,8 @@ public class PsychologicalChat {
 
     @Resource
     private ConsultationSessionService consultationSessionService;
+    @Resource
+    private AdminAuditService adminAuditService;
 
     @PostMapping("/session/start")
     public Result<StructOutPut.StreamChatSession> startSession(@Valid @RequestBody ConsultationSessionCreateDTO createDTO) {
@@ -121,7 +124,10 @@ public class PsychologicalChat {
     public Result<Map<String, Object>> adminSessionPage(
             @RequestParam(defaultValue = "1") Integer currentPage,
             @RequestParam(defaultValue = "10") Integer pageSize) {
-        return Result.ok(consultationSessionService.adminPage(currentPage, pageSize));
+        Map<String, Object> result = consultationSessionService.adminPage(currentPage, pageSize);
+        adminAuditService.record("VIEW_CONSULTATION_SESSIONS", "CONSULTATION_SESSION", null,
+                "currentPage=" + currentPage + ", pageSize=" + pageSize);
+        return Result.ok(result);
     }
 
     /**
@@ -130,7 +136,9 @@ public class PsychologicalChat {
     @PreAuthorize("hasAuthority('ROLE_2')")
     @GetMapping("/session/{id}/messages")
     public Result<List<Map<String, Object>>> adminSessionMessages(@PathVariable Long id) {
-        return Result.ok(consultationSessionService.getMessages(id));
+        List<Map<String, Object>> messages = consultationSessionService.getMessages(id);
+        adminAuditService.record("VIEW_CONSULTATION_MESSAGES", "CONSULTATION_SESSION", id, null);
+        return Result.ok(messages);
     }
 
     private Long currentUserId() {

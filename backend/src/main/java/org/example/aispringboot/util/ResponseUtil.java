@@ -16,7 +16,7 @@ public class ResponseUtil {
     public static void writeError(HttpServletResponse response, ResultCode resultCode) {
         // 根据不同结果码返回不同的响应
         int status = switch (resultCode) {
-            case UNAUTHORIZED, ACCESS_UNAUTHORIZED, TOKEN_INVALID, TOKEN_EXPIRED, TOKEN_BLOCKED -> HttpStatus.UNAUTHORIZED.value();
+            case UNAUTHORIZED, ACCESS_UNAUTHORIZED, TOKEN_INVALID, TOKEN_EXPIRED, TOKEN_LOGGED, TOKEN_BLOCKED -> HttpStatus.UNAUTHORIZED.value();
             case TOKEN_ACCESS_FORBIDDEN -> HttpStatus.FORBIDDEN.value();
             default -> HttpStatus.BAD_REQUEST.value();
         };

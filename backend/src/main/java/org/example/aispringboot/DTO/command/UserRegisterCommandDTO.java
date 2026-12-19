@@ -1,7 +1,9 @@
 package org.example.aispringboot.DTO.command;
 
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -32,4 +34,9 @@ public class UserRegisterCommandDTO  {
 
     private Integer gender;
     private LocalDate birthday;
+
+    /** 注册时必须明确同意隐私说明 */
+    @NotNull(message = "请先阅读并同意隐私说明")
+    @AssertTrue(message = "请先阅读并同意隐私说明")
+    private Boolean privacyAgreed;
 }

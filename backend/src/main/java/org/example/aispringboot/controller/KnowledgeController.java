@@ -4,6 +4,7 @@ import com.auth0.jwt.interfaces.DecodedJWT;
 import jakarta.annotation.Resource;
 import org.example.aispringboot.common.Result;
 import org.example.aispringboot.entity.KnowledgeArticle;
+import org.example.aispringboot.service.AdminAuditService;
 import org.example.aispringboot.service.KnowledgeService;
 import org.example.aispringboot.util.JwtTokenUtil;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,6 +19,8 @@ public class KnowledgeController {
 
     @Resource
     private KnowledgeService knowledgeService;
+    @Resource
+    private AdminAuditService adminAuditService;
 
     @GetMapping("/category/tree")
     public Result<List<Map<String, Object>>> categoryTree() {
@@ -49,6 +52,7 @@ public class KnowledgeController {
         DecodedJWT jwt = JwtTokenUtil.verifyToken(token);
         Long userId = jwt.getClaim("userId").asLong();
         String id = knowledgeService.createArticle(body, userId);
+        adminAuditService.record("CREATE_ARTICLE", "KNOWLEDGE_ARTICLE", id, body.getTitle());
         return Result.ok(Map.of("id", id));
     }
 
@@ -56,6 +60,7 @@ public class KnowledgeController {
     @PutMapping("/article/{id}")
     public Result<Void> updateArticle(@PathVariable String id, @RequestBody KnowledgeArticle body) {
         knowledgeService.updateArticle(id, body);
+        adminAuditService.record("UPDATE_ARTICLE", "KNOWLEDGE_ARTICLE", id, body.getTitle());
         return Result.ok();
     }
 
@@ -64,6 +69,7 @@ public class KnowledgeController {
     public Result<Void> changeStatus(@PathVariable String id, @RequestBody Map<String, Object> body) {
         Object status = body.get("status");
         knowledgeService.changeStatus(id, status == null ? null : String.valueOf(status));
+        adminAuditService.record("CHANGE_ARTICLE_STATUS", "KNOWLEDGE_ARTICLE", id, "status=" + status);
         return Result.ok();
     }
 
@@ -71,6 +77,7 @@ public class KnowledgeController {
     @DeleteMapping("/article/{id}")
     public Result<Void> deleteArticle(@PathVariable String id) {
         knowledgeService.deleteArticle(id);
+        adminAuditService.record("DELETE_ARTICLE", "KNOWLEDGE_ARTICLE", id, null);
         return Result.ok();
     }
 }

@@ -141,6 +141,11 @@
                     <span>按Enter发送，Shift+Enter换行</span>
                     <span>{{ userMessage.length }}/2000</span>
                 </div>
+                <p class="chat-safety-note">
+                    AI 可能出错，不能替代专业诊断或紧急救助。如有立即危险，请拨打
+                    <a href="tel:110">110</a> 或 <a href="tel:120">120</a>；也可拨打全国统一心理援助热线
+                    <a :href="'tel:' + CRISIS_HOTLINE">{{ CRISIS_HOTLINE }}</a>。
+                </p>
             </div>
         </div>
     </div>
@@ -152,6 +157,7 @@ import { startSession, getSessionList, deleteSession, getSessionDetail, getToday
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ChatDotRound, Delete, Promotion, Plus, User, Orange } from '@element-plus/icons-vue'
 import { fetchEventSource } from '@microsoft/fetch-event-source'
+import { CRISIS_HOTLINE } from '@/config/safety'
 
 // 与后端 ConsultationStreamDTO 的长度限制保持一致
 const MAX_MESSAGE_LENGTH = 2000
@@ -188,6 +194,15 @@ const loadTodayMood = async () => {
         if (score >= 7) tip = '情绪状态不错，继续保持'
         else if (score < 4) tip = '最近压力有点大，多给自己一些关心'
         else if (score < 6) tip = '情绪有些起伏，记得照顾好自己'
+        // 优先展示后端 AI 生成的专业建议（后端存的是 JSON 字符串）
+        if (diary.aiEmotionAnalysis) {
+            try {
+                const analysis = JSON.parse(diary.aiEmotionAnalysis)
+                if (analysis?.professionalAdvice) tip = analysis.professionalAdvice
+            } catch (e) {
+                // 解析失败时保留根据评分生成的默认建议
+            }
+        }
         moodCard.value = {
             percentage,
             label,
@@ -846,6 +861,18 @@ onBeforeUnmount(() => {
             font-size: 12px;
             color: #b0b3ba;
             margin-top: 8px;
+        }
+        .chat-safety-note {
+            margin: 8px 0 0;
+            font-size: 12px;
+            line-height: 1.6;
+            color: #909399;
+            text-align: center;
+            a {
+                color: #606266;
+                text-decoration: underline;
+                font-weight: 600;
+            }
         }
     }
 }

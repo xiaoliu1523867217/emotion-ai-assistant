@@ -119,6 +119,47 @@
                 </div>
             </div>
 
+            <!-- AI 情绪分析（来自后端 aiEmotionAnalysis） -->
+            <div class="diary-card">
+                <h2 class="card-title">AI 情绪分析</h2>
+                <p class="ai-disclaimer">以下内容由 AI 生成，仅供自我觉察参考，不构成医疗诊断，也不能替代专业帮助。</p>
+                <CrisisNotice v-if="hasAiData" :level="aiData.riskLevel" />
+                <template v-if="hasAiData">
+                    <div class="ai-summary">
+                        <div class="ai-summary-item">
+                            <span class="ai-label">主要情绪</span>
+                            <el-tag type="info" effect="light">{{ aiData.primaryEmotion || '-' }}</el-tag>
+                        </div>
+                        <div class="ai-summary-item">
+                            <span class="ai-label">风险等级</span>
+                            <el-tag :type="getRiskTagType(aiData.riskLevel)" effect="dark">
+                                {{ getRiskText(aiData.riskLevel) }}
+                            </el-tag>
+                        </div>
+                        <div class="ai-score">
+                            <span class="ai-label">情绪强度</span>
+                            <el-progress :percentage="emotionScorePercent" :color="getScoreColor(emotionScorePercent)" />
+                        </div>
+                    </div>
+                    <div class="ai-block">
+                        <p class="ai-block-title">专业建议</p>
+                        <p class="ai-block-text">{{ aiData.professionalAdvice || '暂无建议' }}</p>
+                    </div>
+                    <div class="ai-block" v-if="aiData.riskDescription">
+                        <p class="ai-block-title">风险说明</p>
+                        <p class="ai-block-text">{{ aiData.riskDescription }}</p>
+                    </div>
+                    <div class="ai-block" v-if="suggestionList.length">
+                        <p class="ai-block-title">改善建议</p>
+                        <ul class="ai-suggestions">
+                            <li v-for="(item, index) in suggestionList" :key="index">{{ item }}</li>
+                        </ul>
+                    </div>
+                    <p class="ai-time">分析时间：{{ formatAnalyzeTime(aiData.analyzeTime) }}</p>
+                </template>
+                <el-empty v-else :image-size="60" description="提交今日日记后，AI 会为你生成情绪分析" />
+            </div>
+
             <!-- 历史记录 -->
             <div class="diary-card">
                 <h2 class="card-title">历史记录</h2>
@@ -140,9 +181,10 @@
 </template>
 
 <script setup>
-import { reactive, ref, onMounted } from 'vue'
+import { reactive, ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getTodayDiary, saveDiary, getMyDiaries } from '@/api/frontend'
+import CrisisNotice from '@/components/CrisisNotice.vue'
 
 // 主要情绪选项
 const emotions = [
@@ -177,6 +219,48 @@ const handleReset = () => {
 
 const submitting = ref(false)
 
+// 后端 ai_emotion_analysis 是 JSON 字符串，解析失败时按无数据分析处理
+const aiData = ref({})
+const hasAiData = computed(() => Object.keys(aiData.value || {}).length > 0)
+const emotionScorePercent = computed(() => {
+    const n = Number(aiData.value?.emotionScore)
+    return Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : 0
+})
+const suggestionList = computed(() => {
+    const value = aiData.value?.suggestions
+    if (Array.isArray(value)) return value.filter(Boolean)
+    if (typeof value === 'string') {
+        return value.split(/[;；\n]/).map((item) => item.trim()).filter(Boolean)
+    }
+    return []
+})
+
+const parseAiData = (raw) => {
+    if (!raw) return {}
+    if (typeof raw === 'object') return raw
+    try {
+        return JSON.parse(raw) || {}
+    } catch (e) {
+        console.warn('aiEmotionAnalysis 解析失败：', raw)
+        return {}
+    }
+}
+
+const riskMap = { '0': '正常', '1': '关注', '2': '预警', '3': '危机' }
+const riskTagMap = { '0': 'success', '1': 'info', '2': 'warning', '3': 'danger' }
+const getRiskText = (level) => riskMap[String(level)] || '-'
+const getRiskTagType = (level) => riskTagMap[String(level)] || 'info'
+const getScoreColor = (score) => (score >= 80 ? '#f56c6c' : score >= 60 ? '#e6a23c' : '#67c23a')
+const formatAnalyzeTime = (value) => {
+    if (value == null || value === '') return '-'
+    const n = Number(value)
+    if (!Number.isFinite(n)) return String(value)
+    const date = new Date(n < 1e11 ? n * 1000 : n)
+    if (Number.isNaN(date.getTime())) return String(value)
+    const pad = (x) => String(x).padStart(2, '0')
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 // 回填日记数据（今日已有记录时用于回显）
 const fillForm = (diary) => {
     if (!diary) return
@@ -186,6 +270,7 @@ const fillForm = (diary) => {
     diaryForm.diaryContent = diary.diaryContent || ''
     diaryForm.sleepQuality = diary.sleepQuality != null ? String(diary.sleepQuality) : ''
     diaryForm.stressLevel = diary.stressLevel != null ? String(diary.stressLevel) : ''
+    aiData.value = parseAiData(diary.aiEmotionAnalysis)
 }
 
 // 历史记录列表
@@ -362,6 +447,67 @@ onMounted(() => {
 .form-actions {
     display: flex;
     gap: 12px;
+}
+.ai-disclaimer {
+    margin: 0 0 12px;
+    font-size: 13px;
+    color: #909399;
+    line-height: 1.7;
+}
+.ai-summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 24px;
+    padding: 4px 0 16px;
+    .ai-summary-item,
+    .ai-score {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .ai-score {
+        flex: 1;
+        min-width: 180px;
+        :deep(.el-progress) {
+            flex: 1;
+        }
+    }
+}
+.ai-label {
+    font-size: 13px;
+    color: #909399;
+    white-space: nowrap;
+}
+.ai-block {
+    margin-top: 14px;
+    .ai-block-title {
+        font-size: 14px;
+        font-weight: 600;
+        color: #303133;
+        margin: 0 0 6px;
+    }
+    .ai-block-text {
+        font-size: 13px;
+        line-height: 1.7;
+        color: #606266;
+        margin: 0;
+    }
+}
+.ai-suggestions {
+    margin: 0;
+    padding-left: 18px;
+    li {
+        font-size: 13px;
+        line-height: 1.9;
+        color: #606266;
+    }
+}
+.ai-time {
+    margin: 16px 0 0;
+    font-size: 12px;
+    color: #b0b3ba;
+    text-align: right;
 }
 .history-list {
     margin-top: 8px;

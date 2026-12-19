@@ -110,6 +110,15 @@ public class User {
     @TableField("updated_at")
     private LocalDateTime updatedAt;
 
+    /**
+     * 用户同意隐私说明时的版本与时间（留痕用）
+     */
+    @TableField("privacy_consent_version")
+    private String privacyConsentVersion;
+
+    @TableField("privacy_consent_at")
+    private LocalDateTime privacyConsentAt;
+
 //    /**
 //     * 是否为普通用户
 //     */

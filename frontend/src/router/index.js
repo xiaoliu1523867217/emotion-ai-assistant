@@ -42,6 +42,14 @@ const backendRoutes = [
                     title: '情感日志',
                     icon:'User'
                 }
+            },
+            {
+                path: 'audit',
+                component: () => import('@/views/auditLogs.vue'),
+                meta: {
+                    title: '审计日志',
+                    icon: 'Document'
+                }
             }
         ]
     },
@@ -88,6 +96,10 @@ const frontendRoutes = [
                 path: 'frontend-knowledge',
                 component: () => import('@/views/frontendKnowledge.vue'),
             },
+            {
+                path: 'privacy',
+                component: () => import('@/views/privacy.vue'),
+            },
         ]
     }
 ]
@@ -98,7 +110,8 @@ const router = createRouter({
 })
 
 // 需要登录才能访问的前台页面
-const FRONT_AUTH_PATHS = ['/consultation', '/emotion-diary']
+// 这些前台页面调用的后端接口都要求登录，路由守卫与后端保持一致
+const FRONT_AUTH_PATHS = ['/consultation', '/emotion-diary', '/frontend-knowledge']
 
 // 路由前置守卫
 router.beforeEach((to, from, next) => {

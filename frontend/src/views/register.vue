@@ -26,6 +26,12 @@
                 <el-form-item label="确认密码" prop="confirmPassword">
                     <el-input v-model="formData.confirmPassword" placeholder="请确认密码" type="password" show-password size="large"/>
                 </el-form-item>
+                <el-form-item prop="privacyAgreed">
+                    <div class="privacy-agree">
+                        <el-checkbox v-model="formData.privacyAgreed">我已阅读并同意</el-checkbox>
+                        <router-link to="/privacy" target="_blank" class="privacy-link">《隐私说明与数据使用规则》</router-link>
+                    </div>
+                </el-form-item>
                 <el-form-item>
                     <el-button type="primary" class="btn" :loading="loading" @click="submitForm(submitFormRef)" size="large">注册</el-button>
                 </el-form-item>
@@ -49,7 +55,8 @@ const formData = reactive({
     "phone": "",
     "password": "",
     "confirmPassword": "",
-    "gender": 0
+    "gender": 0,
+    "privacyAgreed": false
 })
 
 const validateConfirmPassword = (rule, value, callback) => {
@@ -57,6 +64,14 @@ const validateConfirmPassword = (rule, value, callback) => {
         callback(new Error('两次输入的密码不一致'))
     } else {
         callback()
+    }
+}
+
+const validatePrivacyAgreed = (rule, value, callback) => {
+    if (value === true) {
+        callback()
+    } else {
+        callback(new Error('请先阅读并同意隐私说明'))
     }
 }
 
@@ -82,6 +97,9 @@ const rules = reactive({
     "confirmPassword": [
         { required: true, message: "请确认密码", trigger: "blur" },
         { validator: validateConfirmPassword, trigger: "blur" }
+    ],
+    "privacyAgreed": [
+        { validator: validatePrivacyAgreed, trigger: "change" }
     ],
 })
 
@@ -127,6 +145,16 @@ const submitForm = async(formEl) => {
     .form-container {
         max-width: 430px;
         margin: 30px auto 0;
+        .privacy-agree {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            line-height: 1.6;
+        }
+        .privacy-link {
+            color: #409eff;
+            text-decoration: none;
+        }
         .btn {
             margin-top: 20px;
             width: 100%;

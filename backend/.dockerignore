@@ -1,0 +1,13 @@
+target/
+.git/
+.gitignore
+.idea/
+application-local.yml
+*.iml
+*.log
+uploads/
+logs/
+backups/
+deploy/app.pid
+.env
+README.md

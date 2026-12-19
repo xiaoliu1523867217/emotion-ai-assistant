@@ -1,0 +1,64 @@
+name: emotion-ai-assistant
+
+# 使用前：复制 .env.example 为 .env 并填入真实值；前端代码目录在 .env 的 FRONTEND_BUILD_CONTEXT 配置。
+# 启动：docker compose up -d --build     查看日志：docker compose logs -f backend
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}"
+      MYSQL_DATABASE: mental_health_assistant
+      MYSQL_USER: "${DB_USERNAME:-emotion_ai}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:?set DB_PASSWORD in .env}"
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+      # 只在 mysql_data 为空的首次初始化时执行
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./sql/seed_categories.sql:/docker-entrypoint-initdb.d/02-seed-categories.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  backend:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_URL: "jdbc:mysql://mysql:3306/mental_health_assistant?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true"
+      DB_USERNAME: "${DB_USERNAME:-emotion_ai}"
+      DB_PASSWORD: "${DB_PASSWORD:?set DB_PASSWORD in .env}"
+      DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:?set DEEPSEEK_API_KEY in .env}"
+      JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET in .env}"
+      FILE_UPLOAD_DIR: /app/uploads
+      LOG_FILE: /app/logs/ai-springboot.log
+      APP_CORS_ALLOWED_ORIGINS: "${APP_CORS_ALLOWED_ORIGINS:-http://localhost:8080}"
+      TZ: Asia/Shanghai
+    volumes:
+      - uploads_data:/app/uploads
+      - backend_logs:/app/logs
+
+  frontend:
+    build:
+      context: "${FRONTEND_BUILD_CONTEXT:-../../workspace/心理健康助手/资料/code/ai-vue}"
+      args:
+        VITE_FILE_BASE_URL: "${VITE_FILE_BASE_URL:-}"
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+
+volumes:
+  mysql_data:
+  uploads_data:
+  backend_logs:

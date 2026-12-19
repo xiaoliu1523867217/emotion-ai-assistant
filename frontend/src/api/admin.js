@@ -82,3 +82,8 @@ export function getAnalyticsOverview() {
 export function logout() {
     return service.post('/user/logout')
 }
+
+// 后台：管理员操作审计日志（只读）
+export function getAuditLogs(params) {
+    return service.get('/admin/audit-logs', { params })
+}

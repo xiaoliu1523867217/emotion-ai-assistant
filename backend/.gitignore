@@ -34,6 +34,12 @@ build/
 
 ### Uploaded files ###
 uploads/
+logs/
+backups/
+deploy/app.pid
+
+### 本机环境文件（含密钥，禁止入库） ###
+.env
 
 ### 本地私有配置（含密钥，禁止入库） ###
 application-local.yml

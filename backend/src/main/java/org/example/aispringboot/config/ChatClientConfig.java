@@ -1,9 +1,6 @@
 package org.example.aispringboot.config;
 
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
-import org.springframework.ai.chat.memory.ChatMemory;
-import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,18 +8,14 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class ChatClientConfig {
 
-    @Bean
-    public ChatMemory chatMemory() {
-        return MessageWindowChatMemory.builder()
-                .maxMessages(30) // 保留最新30条消息
-                .build();
-    }
-
+    /**
+     * 共享的无状态 ChatClient。
+     *
+     * <p>会话记忆不能放在单例 ChatMemory 中：不同会话、同一会话的并发请求会互相切换/清空上下文。
+     * 每次流式请求由 PsychologicalSupportService 从数据库读取最近消息并组装成独立的 Prompt。</p>
+     */
     @Bean("open-ai")
     public ChatClient openAiChatClient(OpenAiChatModel openAiChatModel) {
-        // 系统提示词统一在 PromptManage.PSYCHOLOGICAL_SUPPORT_SYSTEM_PROMPT 中提供，这里不再重复设置 defaultSystem
-        return ChatClient.builder(openAiChatModel)
-                .defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory()).build())
-                .build();
+        return ChatClient.builder(openAiChatModel).build();
     }
 }

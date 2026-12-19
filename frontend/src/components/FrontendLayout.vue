@@ -10,7 +10,8 @@
                     <router-link to="/" class="nav-link">首页</router-link>
                     <router-link to="/consultation" class="nav-link" v-if="isLoggedIn">AI咨询</router-link>
                     <router-link to="/emotion-diary" class="nav-link" v-if="isLoggedIn">情绪日记</router-link>
-                    <router-link to="/frontend-knowledge" class="nav-link">知识库</router-link>
+                    <router-link to="/frontend-knowledge" class="nav-link" v-if="isLoggedIn">知识库</router-link>
+                    <router-link to="/privacy" class="nav-link">隐私与数据</router-link>
                     <el-button class="logout-btn" v-if="isLoggedIn" @click="handleLogout">退出登录</el-button>
                     <template v-else>
                         <router-link to="/auth/login" class="nav-link">登录</router-link>
@@ -27,6 +28,7 @@
         <div class="footer-container">
             <div class="footer-bottom">
                 <p>&copy; 2026 心理健康AI助手. All rights reserved.</p>
+                <p class="safety-note">AI 不能替代专业诊断或急救。如有立即危险请拨打 110 或 120；全国统一心理援助热线 12356。</p>
             </div>
         </div>
     </div>
@@ -122,11 +124,22 @@ const handleLogout = () => {
     background: #1f2a37;
     color: rgba(255, 255, 255, 0.75);
     .footer-bottom {
-        height: 52px;
+        min-height: 52px;
+        padding: 10px 16px;
         display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
+        gap: 4px;
+        text-align: center;
         font-size: 13px;
+        p {
+            margin: 0;
+        }
+        .safety-note {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+        }
     }
 }
 </style>

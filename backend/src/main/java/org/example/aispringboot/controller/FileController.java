@@ -1,8 +1,10 @@
 package org.example.aispringboot.controller;
 
+import jakarta.annotation.Resource;
 import org.example.aispringboot.common.Result;
 import org.example.aispringboot.common.ResultCode;
 import org.example.aispringboot.exception.BusinessException;
+import org.example.aispringboot.service.AdminAuditService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -29,6 +31,8 @@ public class FileController {
 
     @Value("${file.upload-dir:./uploads}")
     private String uploadDir;
+    @Resource
+    private AdminAuditService adminAuditService;
 
     @PostMapping("/upload")
     public Result<Map<String, Object>> upload(
@@ -57,7 +61,9 @@ public class FileController {
             String fileName = UUID.randomUUID().toString().replace("-", "") + "." + ext;
             file.transferTo(dir.resolve(fileName).toFile());
             Map<String, Object> data = new HashMap<>();
-            data.put("filePath", "/uploads/" + fileName);
+            String filePath = "/uploads/" + fileName;
+            data.put("filePath", filePath);
+            adminAuditService.record("UPLOAD_IMAGE", "FILE", filePath, originalName);
             return Result.ok(data);
         } catch (IOException e) {
             throw new BusinessException(ResultCode.FILE_UPLOAD_FAILED.getCode(), "文件上传失败", null);

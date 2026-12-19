@@ -32,5 +32,7 @@ public class UserLoginResponseDTO {
         private String displayName;
         private LocalDateTime createdAt;
         private LocalDateTime updatedAt;
+        private String privacyConsentVersion;
+        private LocalDateTime privacyConsentAt;
     }
 }

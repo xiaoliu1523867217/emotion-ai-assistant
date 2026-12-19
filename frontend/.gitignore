@@ -9,8 +9,14 @@ lerna-debug.log*
 
 node_modules
 dist
+dist-*
 dist-ssr
 *.local
+tmp/
+.trae-html-share-packages/
+.env
+.env.*
+!.env.example
 
 # Editor directories and files
 .vscode/*
